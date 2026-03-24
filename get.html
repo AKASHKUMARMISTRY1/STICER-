@@ -1,0 +1,549 @@
+@@ -0,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Sticker Generator</title>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4.1.1/dist/tesseract.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(45deg, #ff6b6b, #feca57);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            padding: 40px;
+        }
+
+        .input-section {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .command-input {
+            width: 100%;
+            padding: 20px;
+            font-size: 18px;
+            border: 3px solid #e0e0e0;
+            border-radius: 15px;
+            resize: vertical;
+            min-height: 120px;
+            font-family: inherit;
+            transition: all 0.3s ease;
+        }
+
+        .command-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .generate-btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 20px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .generate-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+
+        .canvas-container {
+            position: relative;
+            border: 3px solid #e0e0e0;
+            border-radius: 15px;
+            overflow: hidden;
+            background: white;
+            height: 500px;
+        }
+
+        #stickerCanvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+        }
+
+        .download-section {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .download-btn {
+            background: linear-gradient(45deg, #ff6b6b, #feca57);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .download-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 25px rgba(255, 107, 107, 0.4);
+        }
+
+        .examples {
+            background: #f8f9ff;
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+        }
+
+        .examples h3 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .examples ul {
+            list-style: none;
+            color: #666;
+        }
+
+        .examples li {
+            padding: 5px 0;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+                padding: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎨 AI Sticker Generator</h1>
+            <p>Type commands to create amazing stickers instantly!</p>
+        </div>
+
+        <div class="main-content">
+            <div class="input-section">
+                <textarea 
+                    class="command-input" 
+                    id="commandInput" 
+                    placeholder="Type your sticker commands here...
+Examples:
+- 'Create a happy cat with sunglasses'
+- 'Red heart with 'Love You' text'
+- 'Blue rocket ship blasting off'
+- 'Pizza slice with cheese dripping, cartoon style'
+- 'Upload image and add 'Super!' text on top'
+- 'Green frog dancing with disco lights'"
+                ></textarea>
+
+                <button class="generate-btn" onclick="generateSticker()">
+                    🚀 Generate Sticker
+                </button>
+
+                <div class="examples">
+                    <h3>💡 Command Examples:</h3>
+                    <ul>
+                        <li>"Cute panda eating bamboo"</li>
+                        <li>"Fire emoji with 'Hot!' text"</li>
+                        <li>"Rainbow unicorn jumping"</li>
+                        <li>"Coffee cup with steam, morning vibe"</li>
+                        <li>"Muscle arm flexing, gym motivation"</li>
+                    </ul>
+                </div>
+
+                <div id="status"></div>
+                <div class="loading" id="loading">
+                    🎨 Creating your sticker... Please wait!
+                </div>
+            </div>
+
+            <div class="canvas-container">
+                <canvas id="stickerCanvas"></canvas>
+                <div class="download-section" id="downloadSection" style="display: none;">
+                    <button class="download-btn" onclick="downloadSticker()">💾 Download PNG</button>
+                    <button class="download-btn" onclick="downloadSticker('webp')">🖼️ Download WebP</button>
+                    <button class="download-btn" onclick="shareSticker()">📱 Share</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let canvas = new fabric.Canvas('stickerCanvas', {
+            width: 500,
+            height: 500,
+            backgroundColor: '#ffffff'
+        });
+
+        let currentStickerData = null;
+
+        // Command parser and sticker generator
+        async function generateSticker() {
+            const command = document.getElementById('commandInput').value.trim();
+            if (!command) {
+                showStatus('Please enter a command!', 'error');
+                return;
+            }
+
+            showLoading(true);
+            showStatus('Analyzing your command...', 'success');
+            
+            try {
+                // Clear canvas
+                canvas.clear();
+                canvas.setBackgroundColor('#ffffff', canvas.renderAll.bind(canvas));
+
+                // Parse and generate sticker based on command
+                await createStickerFromCommand(command);
+                
+                showStatus('🎉 Sticker created successfully!', 'success');
+                document.getElementById('downloadSection').style.display = 'block';
+                currentStickerData = canvas.toDataURL();
+                
+            } catch (error) {
+                showStatus('Oops! Something went wrong. Try a different command.', 'error');
+                console.error('Sticker generation error:', error);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        async function createStickerFromCommand(command) {
+            command = command.toLowerCase();
+
+            // Background setup
+            const bgColor = getBackgroundColor(command);
+            canvas.setBackgroundColor(bgColor, canvas.renderAll.bind(canvas));
+
+            // Add main elements based on command analysis
+            if (command.includes('cat') || command.includes('kitten')) {
+                await addCatSticker(command);
+            } else if (command.includes('dog') || command.includes('puppy')) {
+                await addDogSticker(command);
+            } else if (command.includes('heart')) {
+                await addHeartSticker(command);
+            } else if (command.includes('rocket') || command.includes('spaceship')) {
+                await addRocketSticker(command);
+            } else if (command.includes('pizza')) {
+                await addPizzaSticker(command);
+            } else if (command.includes('panda')) {
+                await addPandaSticker(command);
+            } else if (command.includes('frog')) {
+                await addFrogSticker(command);
+            } else if (command.includes('unicorn')) {
+                await addUnicornSticker(command);
+            } else if (command.includes('coffee') || command.includes('cup')) {
+                await addCoffeeSticker(command);
+            } else {
+                // Generic emoji-style sticker
+                await addGenericSticker(command);
+            }
+
+            // Add custom text if mentioned
+            if (command.includes('text') || command.includes('say') || command.includes('write')) {
+                await addCustomText(command);
+            }
+        }
+
+        function getBackgroundColor(command) {
+            if (command.includes('pink') || command.includes('love')) return '#ffebee';
+            if (command.includes('blue') || command.includes('cool')) return '#e3f2fd';
+            if (command.includes('green')) return '#e8f5e8';
+            if (command.includes('yellow') || command.includes('sun')) return '#fff9c4';
+            if (command.includes('purple')) return '#f3e5f5';
+            return '#ffffff';
+        }
+
+        // Sticker elements
+        async function addCatSticker(command) {
+            // Simple cat face using fabric shapes
+            const head = new fabric.Circle({
+                left: 150, top: 150, radius: 100,
+                fill: command.includes('orange') ? '#ff9800' : '#ffccbc',
+                stroke: 'black', strokeWidth: 3
+            });
+
+            const eyes = new fabric.Circle({
+                left: 170, top: 170, radius: 12,
+                fill: 'white', stroke: 'black', strokeWidth: 2
+            });
+            const eye2 = new fabric.Circle({
+                left: 230, top: 170, radius: 12,
+                fill: 'white', stroke: 'black', strokeWidth: 2
+            });
+
+            const pupils = new fabric.Circle({
+                left: 175, top: 175, radius: 6, fill: 'black'
+            });
+            const pupil2 = new fabric.Circle({
+                left: 235, top: 175, radius: 6, fill: 'black'
+            });
+
+            const nose = new fabric.Triangle({
+                left: 210, top: 200, width: 15, height: 12,
+                fill: '#ff69b4', angle: 90
+            });
+
+            canvas.add(head, eyes, eye2, pupils, pupil2, nose);
+        }
+
+        async function addHeartSticker(command) {
+            const heartPath = "M10,30 A20,20 0,0,1 50,30 A20,20 0,0,1 90,30 Q90,60 50,80 Q10,60 10,30 z";
+            const heart = new fabric.Path(heartPath, {
+                left: 125, top: 125, scaleX: 3, scaleY: 3,
+                fill: command.includes('red') ? '#f44336' : '#e91e63',
+                stroke: 'white', strokeWidth: 8
+            });
+            canvas.add(heart);
+        }
+
+        async function addRocketSticker(command) {
+            // Rocket body
+            const body = new fabric.Rect({
+                left: 180, top: 100, width: 60, height: 200,
+                fill: '#ff5722', rx: 30, ry: 30,
+                stroke: 'white', strokeWidth: 4
+            });
+
+            // Nose cone
+            const nose = new fabric.Triangle({
+                left: 195, top: 70, width: 50, height: 50,
+                fill: '#ffc107', angle: 90
+            });
+
+            // Flames
+            const flame1 = new fabric.Triangle({
+                left: 195, top: 290, width: 40, height: 40,
+                fill: '#ffeb3b', angle: -30
+            });
+            const flame2 = new fabric.Triangle({
+                left: 215, top: 310, width: 40, height: 40,
+                fill: '#ff9800', angle: 30
+            });
+
+            canvas.add(body, nose, flame1, flame2);
+        }
+
+        async function addPizzaSticker(command) {
+            const pizza = new fabric.Circle({
+                left: 125, top: 125, radius: 120,
+                fill: '#ff6f00', stroke: '#d84315', strokeWidth: 8
+            });
+
+            // Cheese strings
+            for (let i = 0; i < 8; i++) {
+                const cheese = new fabric.Line([150 + i*15, 150, 180 + i*10, 200], {
+                    stroke: '#fff176', strokeWidth: 4
+                });
+                canvas.add(cheese);
+            }
+
+            canvas.add(pizza);
+        }
+
+        async function addPandaSticker(command) {
+            // Panda head
+            const head = new fabric.Circle({
+                left: 150, top: 150, radius: 110,
+                fill: 'white', stroke: 'black', strokeWidth: 4
+            });
+
+            // Panda ears
+            const ear1 = new fabric.Circle({
+                left: 120, top: 100, radius: 35,
+                fill: 'black'
+            });
+            const ear2 = new fabric.Circle({
+                left: 265, top: 100, radius: 35,
+                fill: 'black'
+            });
+
+            // Panda eyes
+            const eye1 = new fabric.Circle({
+                left: 170, top: 170, radius: 25,
+                fill: 'black'
+            });
+            const eye2 = new fabric.Circle({
+                left: 235, top: 170, radius: 25,
+                fill: 'black'
+            });
+
+            // Panda nose
+            const nose = new fabric.Circle({
+                left: 205, top: 220, radius: 15,
+                fill: 'black'
+            });
+
+            canvas.add(head, ear1, ear2, eye1, eye2, nose);
+        }
+
+        async function addGenericSticker(command) {
+            // Default starburst effect
+            for (let i = 0; i < 8; i++) {
+                const star = new fabric.Triangle({
+                    left: 250, top: 250,
+                    width: 80, height: 80,
+                    fill: `hsl(${Math.random()*360}, 70%, 60%)`,
+                    angle: i * 45,
+                    opacity: 0.8
+                });
+                canvas.add(star);
+            }
+
+            // Main emoji circle
+            const mainCircle = new fabric.Circle({
+                left: 175, top: 175, radius: 90,
+                fill: `hsl(${Math.random()*360}, 70%, 70%)`,
+                stroke: 'white', strokeWidth: 8
+            });
+            canvas.add(mainCircle);
+        }
+
+        async function addCustomText(command) {
+            const textMatch = command.match(/['"]([^'"]+)['"]/);
+            const text = textMatch ? textMatch[1] : 'Sticker';
+            
+            const textObj = new fabric.Text(text, {
+                left: 150, top: 350,
+                fontFamily: 'Comic Sans MS, cursive',
+                fontSize: 28,
+                fill: '#333',
+                fontWeight: 'bold',
+                originX: 'center',
+                originY: 'center'
+            });
+            canvas.add(textObj);
+        }
+
+        function showStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading').style.display = show ? 'block' : 'none';
+        }
+
+        function downloadSticker(format = 'png') {
+            const link = document.createElement('a');
+            link.download = `sticker.${format}`;
+            link.href = canvas.toDataURL({
+                format: format,
+                quality: 1
+            });
+            link.click();
+        }
+
+        function shareSticker() {
+            if (navigator.share) {
+                canvas.toDataURL().then(dataUrl => {
+                    navigator.share({
+                        title: 'My Custom Sticker!',
+                        text: 'Check out this awesome sticker I created!',
+                        files: [
+                            new File([dataURLtoBlob(dataUrl)], 'sticker.png', {type: 'image/png'})
+                        ]
+                    });
+                });
+            } else {
+                showStatus('Share feature not available on this browser', 'error');
+            }
+        }
+
+        function dataURLtoBlob(dataURL) {
+            const [header, data] = dataURL.split(',');
+            const mime = header.match(/:(.*?);/)[1];
+            const bstr = atob(data);
+            let n = bstr.length;
+            const u8arr = new Uint8Array(n);
+            while (n--) {
+                u8arr[n] = bstr.charCodeAt(n);
+            }
+            return new Blob([u8arr], {type: mime});
+        }
+
+        // Enter key support
+        document.getElementById('commandInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                generateSticker();
+            }
+        });
+
+        //
